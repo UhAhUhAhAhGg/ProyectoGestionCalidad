@@ -105,6 +105,22 @@ pytest
 
 Resultado esperado: **`75 passed`** (todas en verde en teoría 75). No requiere Docker, PostgreSQL ni variables de entorno.
 
+Para ejecutar el archivo completo de Ariana con un resumen de cuántas pruebas aprobaron y cuántas fallaron:
+
+```bash
+venv\Scripts\python.exe -m pytest -v pruebas_unitarias\test_Ariana_1_auth_serializers.py
+```
+
+Cada prueba muestra su resultado individual con `RESULTADO: ... -> APROBADA/FALLIDA`, seguido de un resumen con
+`TOTAL EJECUTADAS`, `APROBADAS`, `FALLIDAS` y `OMITIDAS`.
+
+Para ejecutar una sola prueba por su nombre completo:
+
+```bash
+venv\Scripts\python.exe -m pytest -v ^
+  "pruebas_unitarias\test_Ariana_1_auth_serializers.py::cuandoTelefonoTieneEspacios_debeQuitarlosYRetornarNumeroLimpio"
+```
+
 ## 5. Distribución 
 
 | Integrante | Archivo | Pruebas |
