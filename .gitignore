@@ -73,3 +73,6 @@ frontend/node_modules/
 # Turbopack cache (MUY IMPORTANTE)
 frontend/.next/cache/
 frontend/.next/dev/
+# Jenkins (CI)
+.venv_ci/
+reportes/

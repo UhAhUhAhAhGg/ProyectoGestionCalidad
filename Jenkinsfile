@@ -73,6 +73,9 @@ pipeline {
                 bat 'docker compose down --remove-orphans'
                 // Los contenedores tienen nombre fijo: si quedaron de una ejecución manual, se eliminan
                 bat 'docker rm -f auth_db profiles_db events_db queue_db service_auth service_profiles service_events service_queue frontend 2>nul & exit /b 0'
+                // La caché de Next.js (frontend/.next) queda en el workspace entre builds y, si se
+                // desactualiza, el frontend responde 404 en todas las páginas: se borra antes de desplegar
+                bat 'if exist frontend\\.next rmdir /s /q frontend\\.next'
             }
         }
 

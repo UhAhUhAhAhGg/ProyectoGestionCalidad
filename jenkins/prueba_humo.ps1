@@ -1,4 +1,4 @@
-# Prueba de humo: comprueba que el despliegue en localhost quedó funcional.
+﻿# Prueba de humo: comprueba que el despliegue en localhost quedó funcional.
 $ErrorActionPreference = "Stop"
 $fallos = 0
 

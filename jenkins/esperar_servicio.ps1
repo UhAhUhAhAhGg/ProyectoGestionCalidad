@@ -1,4 +1,4 @@
-# Espera hasta que una URL responda (cualquier código HTTP cuenta como "servicio arriba").
+﻿# Espera hasta que una URL responda (cualquier código HTTP cuenta como "servicio arriba").
 param(
     [Parameter(Mandatory = $true)][string]$Url,
     [string]$Nombre = "servicio",
