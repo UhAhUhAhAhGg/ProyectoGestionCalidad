@@ -356,6 +356,15 @@ de negocio (validaciones, permisos, reglas de expiración, control de la cola vi
 | `service-auth/users/models.py` | `UserProfile.full_name` | Devuelve el nombre completo concatenando nombre y apellido. |
 | `service-auth/users/models.py` | `UserManager.create_user()` | Crea usuarios y rechaza emails vacíos. |
 
+### Integrante 2 — `service-queue` y `service-events`: cola virtual y generación de entradas
+| Archivo | Clase / método | Objetivo |
+|---|---|---|
+| `service-queue/queue_app/active_users.py` | `register_user_activity()`, `remove_user_activity()`, `clear_event_activity()`, `get_active_users_count()`, `is_user_active()` | Registra, elimina y limpia la actividad de los usuarios en la cola de un evento, y excluye a los que superan el tiempo de inactividad (predeterminado o personalizado). |
+| `service-queue/queue_app/serializers.py` | `QueueConfigWriteSerializer` | Valida la configuración de la cola: acepta valores positivos y rechaza un umbral de cola cero o negativo y un timeout de pago cero. |
+| `service-events/events/services.py` | `TicketGenerationService.generate_alphanumeric_code()` | Genera el código de emergencia alfanumérico (8 caracteres por defecto o la longitud solicitada). |
+| `service-events/events/services.py` | `generate_qr_base64()` | Genera el código QR de la entrada como imagen PNG en Base64. |
+| `service-events/events/services.py` | `TicketGenerationService.generate_digital_ticket()` | Genera la entrada digital con código, QR y documento PDF válido. |
+
 ### Integrante 3 — `service-queue`: control de usuarios activos de la cola virtual
 | Archivo | Clase / método | Objetivo |
 |---|---|---|
@@ -440,8 +449,86 @@ Resultado esperado: **`75 passed`** (todas en verde). No requiere Docker, Postgr
 
 | Integrante | Archivo | Pruebas |
 |---|---|:---:|
-| **[Ariana Kremsberger]** | `pruebas_unitarias/test_integrante_1_auth_serializers.py` | 15 |
+| **[Ariana Kremsberger]** | `pruebas_unitarias/test_Ariana_1_auth_serializers.py` | 15 |
+| **[Marcia]** | `pruebas_unitarias/test_Marcia_2_events_queue.py` | 15 |
 | **[Luciana]** | `pruebas_unitarias/test_Luciana_3_queue_active_users.py` | 15 |
 | **[Laura]** | `pruebas_unitarias/test_Laura_4_eventos_zonas.py` | 15 |
+
+## 6. Listado de pruebas unitarias por integrante
+
+Cada integrante trabaja en su propia rama; el archivo de pruebas de cada uno está en la rama indicada.
+
+### Integrante 1 — Ariana · `test_Ariana_1_auth_serializers.py` (rama `ariana/pruebas-unitarias`)
+1. `cuandoTelefonoSoloTieneDigitos_debeRetornarElMismoNumero`
+2. `cuandoTelefonoTieneEspacios_debeQuitarlosYRetornarNumeroLimpio`
+3. `cuandoTelefonoEmpiezaConMasYLuegoDigitos_debeAceptarloComoValido`
+4. `cuandoTelefonoContieneLetras_debeLanzarValidationError`
+5. `cuandoTelefonoTieneMenosDeOchoDigitos_debeLanzarValidationErrorPorMuyCorto`
+6. `cuandoPasswordTieneMenosDeOchoCaracteres_debeLanzarErrorEnCampoPassword`
+7. `cuandoPasswordNoTieneMayuscula_debeLanzarErrorEnCampoPassword`
+8. `cuandoPasswordNoTieneNumero_debeLanzarErrorEnCampoPassword`
+9. `cuandoDatosDeCompradorSonValidos_debeRetornarLosDatosSinErrores`
+10. `cuandoPromotorNoTieneNombreDeEmpresa_debeLanzarErrorEnCompanyName`
+11. `cuandoPromotorNoTieneNitComercial_debeLanzarErrorEnComercialNit`
+12. `cuandoPromotorNoTieneCuentaBancaria_debeLanzarErrorEnBankAccount`
+13. `cuandoDatosDePromotorEstanCompletos_debeRetornarLosDatosSinErrores`
+14. `cuandoPerfilTieneNombreYApellido_fullNameDebeConcatenarlosConUnEspacio`
+15. `cuandoEmailEstaVacio_createUserDebeLanzarValueError`
+
+### Integrante 2 — Marcia · `test_Marcia_2_events_queue.py` (rama `Marciapruebas`)
+1. `cuandoSeRegistraActividad_debeMarcarUsuarioActivo`
+2. `cuandoSeRegistraActividadDosVeces_debeActualizarSinDuplicar`
+3. `cuandoSeEliminaActividad_debeQuitarAlUsuario`
+4. `cuandoSeEliminaUsuarioInexistente_debeMantenerLaColaSinCambios`
+5. `cuandoSeLimpiaUnEvento_debeConservarActividadDeOtrosEventos`
+6. `cuandoLaActividadSuperaElTiempoPredeterminado_debeExcluirAlUsuario`
+7. `cuandoSeUsaUnTimeoutPersonalizado_debeRespetarEseLimite`
+8. `cuandoLaConfiguracionDeColaEsValida_debeAceptarAmbosValores`
+9. `cuandoElUmbralDeColaEsCero_debeRechazarLaConfiguracion`
+10. `cuandoElUmbralDeColaEsNegativo_debeRechazarLaConfiguracion`
+11. `cuandoElTimeoutDePagoEsCero_debeRechazarLaConfiguracion`
+12. `cuandoSeGeneraCodigoDeEmergencia_debeTenerOchoCaracteresAlfanumericos`
+13. `cuandoSeSolicitaLongitudPersonalizada_debeGenerarCodigoConEsaLongitud`
+14. `cuandoSeGeneraUnQrBase64_debeDecodificarComoImagenPng`
+15. `cuandoSeGeneraUnaEntradaDigital_debeIncluirQrCodigoYDocumentoPdf`
+
+### Integrante 3 — Luciana · `test_Luciana_3_queue_active_users.py` (rama `feature/luciana-pruebas`)
+1. `cuandoSeRegistraUsuarioEnEventoNuevo_debeCrearElEventoConEseUsuario`
+2. `cuandoSeRegistraElMismoUsuarioDosVeces_debeContarseUnaSolaVez`
+3. `cuandoSeRegistranUsuariosEnEventosDistintos_cadaEventoDebeTenerSoloSusUsuarios`
+4. `cuandoSeRemueveUsuarioRegistrado_debeDejarDeEstarActivo`
+5. `cuandoSeRemueveUsuarioQueNoExiste_noDebeLanzarError`
+6. `cuandoEventoNoTieneUsuarios_getActiveUsersCountDebeRetornarCero`
+7. `cuandoHayVariosUsuariosRegistrados_getActiveUsersCountDebeRetornarLaCantidad`
+8. `cuandoSeRemueveUnoDeVariosUsuarios_getActiveUsersCountDebeDisminuirEnUno`
+9. `cuandoUsuarioEstaRegistrado_isUserActiveDebeRetornarTrue`
+10. `cuandoEventoNoExiste_isUserActiveDebeRetornarFalse`
+11. `cuandoUsuarioExpiro_isUserActiveDebeRetornarFalse`
+12. `cuandoSeLimpiaUnEvento_clearEventActivityDebeDejarloSinUsuarios`
+13. `cuandoSeLimpiaUnEvento_clearEventActivityNoDebeAfectarAOtrosEventos`
+14. `cuandoReservaActivaPasoSuFechaDeExpiracion_isExpiredDebeRetornarTrue`
+15. `cuandoReservaYaFueConfirmada_isExpiredDebeRetornarFalse`
+
+### Integrante 4 — Laura · `test_Laura_4_eventos_zonas.py` (rama `laura/pruebas-unitarias`)
+1. `cuandoEventoEsHoy_isUpcomingDebeRetornarVerdadero`
+2. `cuandoFechaDelEventoYaPaso_isUpcomingDebeRetornarFalso`
+3. `cuandoVentasIgualanLaCapacidad_isFullDebeRetornarVerdadero`
+4. `cuandoVentasNoAlcanzanLaCapacidad_isFullDebeRetornarFalso`
+5. `cuandoSeConsultaDisponibilidad_eventSerializerDebeRespetarElEstadoYCapacidad`
+6. `cuandoZonaTieneFilasYAsientos_configuredSeatsDebeMultiplicarlos`
+7. `cuandoZonaNoTieneDistribucionCompleta_configuredSeatsDebeRetornarNinguno`
+8. `cuandoHayComprasActivasYPendientes_availableCapacityDebeRestarlas`
+9. `cuandoZonaActivaTieneCupo_isAvailableDebeRetornarVerdadero`
+10. `cuandoZonaEstaInactivaAunqueTengaCupo_isAvailableDebeRetornarFalso`
+11. `cuandoFilasPorAsientosCoincidenConCapacidad_validateDebeAceptarDistribucion`
+12. `cuandoDistribucionNoCoincideConCapacidad_validateDebeLanzarError`
+13. `cuandoSoloSeEnviaCantidadDeFilas_validateDebeExigirAmbosCampos`
+14. `cuandoCapacidadNuevaEsMenorQueVentas_validateDebeProtegerAsientosVendidos`
+15. `cuandoPrecioEsCero_validatePriceDebeRechazarlo`
+
+### Integrante 5 — pendiente
+Aún no se subieron sus pruebas.
+
+**Total implementado: 60 de 75 pruebas.**
 
 | **Total** | | **75** EN TEORÍA|
