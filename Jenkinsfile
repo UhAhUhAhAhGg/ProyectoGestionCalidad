@@ -64,7 +64,6 @@ pipeline {
         stage('Construir ejecutable (imágenes Docker)') {
             steps {
                 bat 'docker compose build'
-                bat 'docker compose images > reportes\\imagenes_construidas.txt'
             }
         }
 
@@ -82,6 +81,7 @@ pipeline {
         stage('Desplegar en localhost (QA)') {
             steps {
                 bat 'docker compose up -d'
+                bat 'docker compose images > reportes\\imagenes_construidas.txt'
             }
         }
 
