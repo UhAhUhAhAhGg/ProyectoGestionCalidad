@@ -63,7 +63,19 @@ pipeline {
 
         stage('Construir ejecutable (imágenes Docker)') {
             steps {
-                bat 'docker compose build'
+                script {
+                    def buildStartedAt = new Date().format('yyyy-MM-dd HH:mm:ss z')
+                    try {
+                        bat 'docker compose build'
+                    } finally {
+                        def buildFinishedAt = new Date().format('yyyy-MM-dd HH:mm:ss z')
+                        writeFile(
+                            file: 'reportes/imagenes_construidas.txt',
+                            text: "Inicio de construccion (hora Jenkins): ${buildStartedAt}\r\n" +
+                                "Fin de construccion (hora Jenkins): ${buildFinishedAt}\r\n"
+                        )
+                    }
+                }
             }
         }
 
@@ -81,7 +93,24 @@ pipeline {
         stage('Desplegar en localhost (QA)') {
             steps {
                 bat 'docker compose up -d'
-                bat 'docker compose images > reportes\\imagenes_construidas.txt'
+                script {
+                    def images = bat(script: '@docker compose images', returnStdout: true).trim()
+                    def imageIds = bat(script: '@docker compose images --quiet', returnStdout: true)
+                        .trim()
+                        .readLines()
+                        .unique()
+                    def imageCreationTimes = imageIds.collect { imageId ->
+                        bat(
+                            script: "@docker image inspect --format \"{{.RepoTags}} | Creada (UTC): {{.Created}}\" ${imageId}",
+                            returnStdout: true
+                        ).trim()
+                    }
+                    def report = readFile('reportes/imagenes_construidas.txt')
+                    report += "\r\nImagenes desplegadas:\r\n${images}\r\n" +
+                        "Fechas de creacion registradas por Docker (UTC):\r\n" +
+                        "${imageCreationTimes.join('\r\n')}\r\n"
+                    writeFile(file: 'reportes/imagenes_construidas.txt', text: report)
+                }
             }
         }
 

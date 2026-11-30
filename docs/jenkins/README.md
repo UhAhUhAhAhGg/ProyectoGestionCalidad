@@ -13,9 +13,9 @@ El pipeline está definido en el archivo [`Jenkinsfile`](../../Jenkinsfile) de l
 | 1 | **Checkout** | Descarga el código del repositorio |
 | 2 | **Preparar entorno** | Crea `.env` a partir de `.env.example` (si no existe), crea la carpeta `reportes/` y verifica Docker |
 | 3 | **Pruebas unitarias** | Crea un entorno Python (`.venv_ci`), instala dependencias y ejecuta las **75 pruebas unitarias** (`pytest`). Publica el resultado en **Test Result** |
-| 4 | **Construir ejecutable** | `docker compose build`: construye las imágenes de los 5 servicios |
+| 4 | **Construir ejecutable** | `docker compose build`: construye las imágenes de los 5 servicios y registra la hora de inicio y fin en `reportes/imagenes_construidas.txt` |
 | 5 | **Limpiar despliegue anterior** | Baja el despliegue previo, elimina contenedores con el mismo nombre y borra la caché del frontend (`frontend/.next`) |
-| 6 | **Desplegar en localhost (QA)** | `docker compose up -d`: instala la aplicación en el ambiente destino y guarda las imágenes de los contenedores en `reportes/imagenes_construidas.txt` |
+| 6 | **Desplegar en localhost (QA)** | `docker compose up -d`: instala la aplicación en el ambiente destino y agrega al reporte la lista de imágenes y su fecha de creación registrada por Docker (UTC) |
 | 7 | **Esperar servicios** | Espera a que respondan los 5 servicios (`jenkins/esperar_servicio.ps1`) |
 | 8 | **Cargar datos de prueba** | Ejecuta los seeds: roles, usuarios de prueba y categorías |
 | 9 | **Verificar aplicación** | Prueba de humo (`jenkins/prueba_humo.ps1`): frontend responde, login real de un comprador y Swagger disponible |
