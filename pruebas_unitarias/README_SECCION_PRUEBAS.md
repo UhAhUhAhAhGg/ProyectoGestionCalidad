@@ -36,6 +36,17 @@ de negocio (validaciones, permisos, reglas de expiración, control de la cola vi
 | `service-queue/queue_app/active_users.py` | `clear_event_activity()` | Vacía la cola de un evento (p. ej. cuando el promotor lo reconfigura) sin afectar a otros eventos. |
 | `service-queue/queue_app/models.py` | `SeatReservation.is_expired` | Indica si una reserva temporal de asiento expiró: solo si sigue `active` y ya pasó su `expires_at`. |
 
+### Integrante 4 — `service-events`: gestión de eventos, zonas y tipos de entrada
+| Archivo | Clase / método | Objetivo |
+|---|---|---|
+| `service-events/events/models.py` | `Event.is_upcoming` | Indica si el evento es próximo: verdadero si su fecha es hoy o futura, falso si ya pasó. |
+| `service-events/events/models.py` | `Event.is_full` | Indica si el evento está lleno: verdadero cuando las ventas igualan la capacidad. |
+| `service-events/events/models.py` | `TicketType.configured_seats` | Calcula los asientos de una zona (filas × asientos por fila); retorna `None` si la distribución está incompleta. |
+| `service-events/events/models.py` | `TicketType.available_capacity` | Calcula los cupos libres de una zona descontando las compras activas y pendientes. |
+| `service-events/events/models.py` | `TicketType.is_available` | Indica si una zona puede venderse: debe estar activa y tener cupo. |
+| `service-events/events/serializers.py` | `EventSerializer.get_disponibilidad` | Informa la disponibilidad de un evento respetando su estado y su capacidad. |
+| `service-events/events/serializers.py` | `TicketTypeCreateSerializer.validate()` y validadores de campos | Valida la zona: filas × asientos debe coincidir con la capacidad, exige filas y asientos juntos, no permite bajar la capacidad por debajo de lo vendido y rechaza precio 0. |
+
 
 > *(Si el equipo es de 5 integrantes, agregar la tabla del Integrante 6: `service-events/events/services.py` y
 > `models.py` — generación de códigos/QR, `Event.is_upcoming`, `TicketType.configured_seats`,
@@ -100,4 +111,5 @@ Resultado esperado: **`75 passed`** (todas en verde en teoría 75). No requiere 
 |---|---|:---:|
 | **[Ariana Kremsberger]** | `pruebas_unitarias/test_integrante_1_auth_serializers.py` | 15 |
 | **[Luciana]** | `pruebas_unitarias/test_Luciana_3_queue_active_users.py` | 15 |
+| **[Laura]** | `pruebas_unitarias/test_Laura_4_eventos_zonas.py` | 15 |
 
