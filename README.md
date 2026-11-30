@@ -386,6 +386,16 @@ de negocio (validaciones, permisos, reglas de expiración, control de la cola vi
 | `service-events/events/serializers.py` | `EventSerializer.get_disponibilidad` | Informa la disponibilidad de un evento respetando su estado y su capacidad. |
 | `service-events/events/serializers.py` | `TicketTypeCreateSerializer.validate()` y validadores de campos | Valida la zona: filas × asientos debe coincidir con la capacidad, exige filas y asientos juntos, no permite bajar la capacidad por debajo de lo vendido y rechaza precio 0. |
 
+### Integrante 5 — `service-queue`: cola virtual y concurrencia
+| Archivo | Clase / método | Objetivo |
+|---|---|---|
+| `service-queue/queue_app/active_users.py` | `register_user_activity()`, `remove_user_activity()` | Registra o renueva la actividad de un usuario en la cola de un evento y lo quita cuando sale. |
+| `service-queue/queue_app/active_users.py` | `get_active_users_count()`, `is_user_active()` | Cuentan los usuarios activos de cada evento por separado e indican si un usuario sigue activo, descartando a los que superaron el tiempo de inactividad (2 minutos). |
+| `service-queue/queue_app/active_users.py` | `clear_event_activity()`, `_cleanup_expired()` | Vacían la cola de un evento sin afectar a otros y eliminan solo a los usuarios vencidos. |
+| `service-queue/queue_app/serializers.py` | `QueueConfigWriteSerializer.validate_max_concurrent_users()` | Acepta un umbral de usuarios concurrentes mayor a 0 y rechaza el valor 0. |
+| `service-queue/queue_app/serializers.py` | `QueueConfigWriteSerializer.validate_payment_timeout_minutes()` | Acepta un tiempo de pago mayor a 0 minutos y rechaza el valor 0. |
+| `service-queue/queue_app/models.py` | `SeatReservation.is_expired` | Indica si una reserva activa ya pasó su fecha de expiración. |
+
 
 
 > *(Si el equipo es de 6 integrantes, agregar la tabla del Integrante 6: `service-events/events/services.py` y
@@ -453,6 +463,7 @@ Resultado esperado: **`75 passed`** (todas en verde). No requiere Docker, Postgr
 | **[Marcia]** | `pruebas_unitarias/test_Marcia_2_events_queue.py` | 15 |
 | **[Luciana]** | `pruebas_unitarias/test_Luciana_3_queue_active_users.py` | 15 |
 | **[Laura]** | `pruebas_unitarias/test_Laura_4_eventos_zonas.py` | 15 |
+| **[Carlos]** | `pruebas_unitarias/test_Carlos_5_queue_concurrencia.py` | 15 |
 
 ## 6. Listado de pruebas unitarias por integrante
 
@@ -526,9 +537,23 @@ Cada integrante trabaja en su propia rama; el archivo de pruebas de cada uno est
 14. `cuandoCapacidadNuevaEsMenorQueVentas_validateDebeProtegerAsientosVendidos`
 15. `cuandoPrecioEsCero_validatePriceDebeRechazarlo`
 
-### Integrante 5 — pendiente
-Aún no se subieron sus pruebas.
+### Integrante 5 — Carlos · `test_Carlos_5_queue_concurrencia.py`
+1. `cuandoUsuarioNuevoRegistraActividad_isUserActiveDebeRetornarTrue`
+2. `cuandoUsuarioRegistraActividadDeNuevoAntesDelTimeout_debeRenovarSuMarcaDeTiempo`
+3. `cuandoUsuarioActivoEsRemovido_removeUserActivityDebeDejarloInactivo`
+4. `cuandoEventoNoTieneUsuariosRegistrados_getActiveUsersCountDebeRetornarCero`
+5. `cuandoHayUsuariosEnDosEventos_getActiveUsersCountDebeContarSoloLosDelEventoConsultado`
+6. `cuandoUsuarioNuncaRegistroActividad_isUserActiveDebeRetornarFalse`
+7. `cuandoUsuarioSuperaElTimeout_isUserActiveDebeRetornarFalse`
+8. `cuandoSeLimpiaLaActividadDelEvento_clearEventActivityDebeDejarElConteoEnCero`
+9. `cuandoHayUsuariosVencidosYRecientes_cleanupExpiredDebeEliminarSoloLosVencidos`
+10. `cuandoUmbralEsMayorACero_validateMaxConcurrentUsersDebeRetornarElMismoValor`
+11. `cuandoUmbralEsCero_validateMaxConcurrentUsersDebeLanzarValidationError`
+12. `cuandoTiempoDePagoEsMayorACero_validatePaymentTimeoutMinutesDebeRetornarElMismoValor`
+13. `cuandoTiempoDePagoEsCero_validatePaymentTimeoutMinutesDebeLanzarValidationError`
+14. `cuandoReservaActivaYaPasoSuFechaDeExpiracion_isExpiredDebeRetornarTrue`
+15. `cuandoReservaActivaAunNoLlegaASuFechaDeExpiracion_isExpiredDebeRetornarFalse`
 
-**Total implementado: 60 de 75 pruebas.**
+**Total implementado: 75 de 75 pruebas.**
 
 | **Total** | | **75** EN TEORÍA|
