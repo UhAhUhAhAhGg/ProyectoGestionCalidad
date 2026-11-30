@@ -20,183 +20,240 @@ def aislar_usuarios_activos(monkeypatch):
     monkeypatch.setattr(active_users, "_active_sessions", {})
 
 
-# service-queue/queue_app/active_users.py: registro, eliminacion y expiracion.
-# Prueba 1: registra actividad y verifica que el usuario quede activo.
+# PRUEBA UNITARIA 1
+# Módulo: service-queue/queue_app/active_users.py
+# Función probada: register_user_activity() e is_user_active()
+# Objetivo: verificar que registrar actividad marque al usuario como activo.
 def cuandoSeRegistraActividad_debeMarcarUsuarioActivo():
-    # Preparación/acción: registra al usuario en la actividad del evento.
+    # 1. PREPARACIÓN (Arrange): el fixture autouse deja el registro de sesiones vacío.
+    # 2. ACCIÓN (Act): se registra al usuario dentro del evento indicado.
     active_users.register_user_activity("evento-1", "usuario-1")
 
-    # Verificación: is_user_active debe encontrarlo para el mismo evento y usuario.
+    # 3. VERIFICACIÓN (Assert): el usuario debe reconocerse como activo en ese evento.
     assert active_users.is_user_active("evento-1", "usuario-1")
 
 
-# Prueba 2: actualiza la actividad sin contar dos veces al mismo usuario.
+# PRUEBA UNITARIA 2
+# Módulo: service-queue/queue_app/active_users.py
+# Funciones probadas: register_user_activity() y get_active_users_count()
+# Objetivo: actualizar la hora de actividad sin duplicar al usuario en el conteo.
 def cuandoSeRegistraActividadDosVeces_debeActualizarSinDuplicar(monkeypatch):
-    # time.time se reemplaza por un reloj controlable para que la prueba sea determinista.
+    # 1. PREPARACIÓN (Arrange): se reemplaza el reloj real por un reloj controlado.
     reloj = [1000]
     monkeypatch.setattr(active_users.time, "time", lambda: reloj[0])
 
-    # Primera marca: 1000. Segunda marca: 1010, simulando actividad 10 segundos después.
+    # 2. ACCIÓN (Act): se registra a los 1000 segundos y luego a los 1010 segundos.
     active_users.register_user_activity("evento-1", "usuario-1")
     reloj[0] = 1010
     active_users.register_user_activity("evento-1", "usuario-1")
 
-    # El usuario no debe duplicarse y su timestamp debe reflejar el segundo registro.
+    # 3. VERIFICACIÓN (Assert): solo debe existir una actividad y usar la hora más reciente.
     assert active_users.get_active_users_count("evento-1") == 1
     assert active_users._active_sessions["evento-1"]["usuario-1"] == 1010
 
 
-# Prueba 3: elimina la actividad registrada para un usuario.
+# PRUEBA UNITARIA 3
+# Módulo: service-queue/queue_app/active_users.py
+# Funciones probadas: remove_user_activity() e is_user_active()
+# Objetivo: comprobar que retirar al usuario termine su actividad registrada.
 def cuandoSeEliminaActividad_debeQuitarAlUsuario():
-    # Se registra primero para comprobar la eliminación sobre una sesión existente.
+    # 1. PREPARACIÓN (Arrange): se crea una sesión activa que pueda eliminarse.
     active_users.register_user_activity("evento-1", "usuario-1")
 
-    # remove_user_activity representa que el usuario abandona el evento.
+    # 2. ACCIÓN (Act): se simula que el usuario abandona el evento.
     active_users.remove_user_activity("evento-1", "usuario-1")
 
-    # Ya no debe aparecer en la verificación de actividad.
+    # 3. VERIFICACIÓN (Assert): el usuario ya no debe reconocerse como activo.
     assert not active_users.is_user_active("evento-1", "usuario-1")
 
 
-# Prueba 4: eliminar un usuario inexistente no altera la cola.
+# PRUEBA UNITARIA 4
+# Módulo: service-queue/queue_app/active_users.py
+# Funciones probadas: remove_user_activity() y get_active_users_count()
+# Objetivo: verificar que eliminar un usuario desconocido no altere la cola.
 def cuandoSeEliminaUsuarioInexistente_debeMantenerLaColaSinCambios():
-    # Se conserva un usuario válido para comprobar que la operación no lo afecte.
+    # 1. PREPARACIÓN (Arrange): se conserva un usuario válido dentro del evento.
     active_users.register_user_activity("evento-1", "usuario-1")
 
-    # Se intenta eliminar otro usuario, que nunca fue registrado.
+    # 2. ACCIÓN (Act): se intenta retirar a un usuario que no fue registrado.
     active_users.remove_user_activity("evento-1", "usuario-inexistente")
 
-    # El usuario que si estaba registrado debe permanecer en la cola.
+    # 3. VERIFICACIÓN (Assert): el usuario registrado debe seguir contabilizado.
     assert active_users.get_active_users_count("evento-1") == 1
 
 
-# Prueba 5: limpiar un evento conserva la actividad de los otros eventos.
+# PRUEBA UNITARIA 5
+# Módulo: service-queue/queue_app/active_users.py
+# Funciones probadas: clear_event_activity() y get_active_users_count()
+# Objetivo: comprobar que limpiar un evento no borre la actividad de otros eventos.
 def cuandoSeLimpiaUnEvento_debeConservarActividadDeOtrosEventos():
-    # Se preparan dos sesiones asociadas a eventos diferentes.
+    # 1. PREPARACIÓN (Arrange): se crean usuarios activos en dos eventos distintos.
     active_users.register_user_activity("evento-1", "usuario-1")
     active_users.register_user_activity("evento-2", "usuario-2")
 
-    # clear_event_activity debe vaciar evento-1 sin borrar evento-2.
+    # 2. ACCIÓN (Act): se limpia exclusivamente el primer evento.
     active_users.clear_event_activity("evento-1")
 
-    # La limpieza no debe afectar a los usuarios del segundo evento.
+    # 3. VERIFICACIÓN (Assert): evento-1 queda vacío y evento-2 conserva su usuario.
     assert active_users.get_active_users_count("evento-1") == 0
     assert active_users.get_active_users_count("evento-2") == 1
 
 
-# Prueba 6: excluye del conteo la actividad vencida por el timeout predeterminado.
+# PRUEBA UNITARIA 6
+# Módulo: service-queue/queue_app/active_users.py
+# Función probada: get_active_users_count()
+# Objetivo: excluir del conteo una actividad vencida por el timeout predeterminado.
 def cuandoLaActividadSuperaElTiempoPredeterminado_debeExcluirAlUsuario(monkeypatch):
-    # El timeout predeterminado es 2 minutos; se simulan 121 segundos de inactividad.
+    # 1. PREPARACIÓN (Arrange): el reloj inicia en 1000; el límite predeterminado es 2 minutos.
     reloj = [1000]
     monkeypatch.setattr(active_users.time, "time", lambda: reloj[0])
 
+    # 2. ACCIÓN (Act): se registra actividad y luego pasan 121 segundos.
     active_users.register_user_activity("evento-1", "usuario-1")
     reloj[0] = 1121
 
-    # get_active_users_count limpia sesiones vencidas antes de devolver el total.
+    # 3. VERIFICACIÓN (Assert): la sesión vencida debe eliminarse del conteo.
     assert active_users.get_active_users_count("evento-1") == 0
 
 
-# Prueba 7: aplica el límite de expiración personalizado.
+# PRUEBA UNITARIA 7
+# Módulo: service-queue/queue_app/active_users.py
+# Función probada: is_user_active(timeout_minutes)
+# Objetivo: comprobar que un timeout personalizado de un minuto se respete correctamente.
 def cuandoSeUsaUnTimeoutPersonalizado_debeRespetarEseLimite(monkeypatch):
-    # Se simula un timeout personalizado de 1 minuto usando un reloj controlado.
+    # 1. PREPARACIÓN (Arrange): se usa un reloj controlado y un límite de 60 segundos.
     reloj = [1000]
     monkeypatch.setattr(active_users.time, "time", lambda: reloj[0])
 
+    # 2. ACCIÓN (Act): se verifica la actividad a los 59 segundos y a los 61 segundos.
     active_users.register_user_activity("evento-1", "usuario-1")
     reloj[0] = 1059
-    # A los 59 segundos aún no se superó el límite de 60 segundos.
     assert active_users.is_user_active("evento-1", "usuario-1", timeout_minutes=1)
 
     reloj[0] = 1061
-    # A los 61 segundos sí se superó el límite y debe considerarse expirado.
+
+    # 3. VERIFICACIÓN (Assert): al superar el límite, la actividad debe considerarse vencida.
     assert not active_users.is_user_active("evento-1", "usuario-1", timeout_minutes=1)
 
 
-# service-queue/queue_app/serializers.py: validacion de la configuracion de cola.
-# Prueba 8: acepta una configuración de cola con valores positivos.
+# PRUEBA UNITARIA 8
+# Módulo: service-queue/queue_app/serializers.py
+# Función probada: QueueConfigWriteSerializer.is_valid()
+# Objetivo: aceptar valores positivos y conservarlos en los datos validados.
 def cuandoLaConfiguracionDeColaEsValida_debeAceptarAmbosValores():
-    # Se valida la entrada como si viniera de la API; is_valid no guarda en la base de datos.
+    # 1. PREPARACIÓN (Arrange): se crean datos válidos como los recibidos por una API.
     serializer = QueueConfigWriteSerializer(
         data={"max_concurrent_users": 25, "payment_timeout_minutes": 10}
     )
 
-    # Ambos campos deben validarse y conservar sus valores en validated_data.
+    # 2. ACCIÓN (Act): se ejecuta is_valid(); no se guarda información en la base de datos.
     assert serializer.is_valid()
+
+    # 3. VERIFICACIÓN (Assert): los valores validados deben coincidir con los enviados.
     assert serializer.validated_data == {
         "max_concurrent_users": 25,
         "payment_timeout_minutes": 10,
     }
 
 
-# Prueba 9: rechaza el umbral de cola igual a cero.
+# PRUEBA UNITARIA 9
+# Módulo: service-queue/queue_app/serializers.py
+# Función probada: QueueConfigWriteSerializer.is_valid()
+# Objetivo: rechazar un límite de usuarios concurrentes igual a cero.
 def cuandoElUmbralDeColaEsCero_debeRechazarLaConfiguracion():
+    # 1. PREPARACIÓN (Arrange): el campo del límite recibe el valor inválido cero.
     serializer = QueueConfigWriteSerializer(
         data={"max_concurrent_users": 0, "payment_timeout_minutes": 10}
     )
 
-    # El serializer debe rechazar cero porque max_concurrent_users debe ser mayor que 0.
-    # También se comprueba que el error quede asociado al campo correcto.
+    # 2. ACCIÓN (Act): se ejecuta la validación de configuración.
     assert not serializer.is_valid()
+
+    # 3. VERIFICACIÓN (Assert): el error debe pertenecer al campo del límite.
     assert "max_concurrent_users" in serializer.errors
 
 
-# Prueba 10: rechaza un umbral de cola negativo.
+# PRUEBA UNITARIA 10
+# Módulo: service-queue/queue_app/serializers.py
+# Función probada: QueueConfigWriteSerializer.is_valid()
+# Objetivo: rechazar un límite negativo de usuarios concurrentes.
 def cuandoElUmbralDeColaEsNegativo_debeRechazarLaConfiguracion():
+    # 1. PREPARACIÓN (Arrange): se proporciona un límite menor que cero.
     serializer = QueueConfigWriteSerializer(
         data={"max_concurrent_users": -1, "payment_timeout_minutes": 10}
     )
 
-    # Un umbral negativo es inválido y debe producir un error en max_concurrent_users.
+    # 2. ACCIÓN (Act): se ejecuta la validación de configuración.
     assert not serializer.is_valid()
+
+    # 3. VERIFICACIÓN (Assert): el campo negativo debe producir su error de validación.
     assert "max_concurrent_users" in serializer.errors
 
 
-# Prueba 11: rechaza un timeout de pago igual a cero.
+# PRUEBA UNITARIA 11
+# Módulo: service-queue/queue_app/serializers.py
+# Función probada: QueueConfigWriteSerializer.is_valid()
+# Objetivo: rechazar un timeout de pago igual a cero minutos.
 def cuandoElTimeoutDePagoEsCero_debeRechazarLaConfiguracion():
+    # 1. PREPARACIÓN (Arrange): payment_timeout_minutes recibe el valor cero.
     serializer = QueueConfigWriteSerializer(
         data={"max_concurrent_users": 25, "payment_timeout_minutes": 0}
     )
 
-    # Cero no es un timeout válido; el serializer debe señalar payment_timeout_minutes.
+    # 2. ACCIÓN (Act): se ejecuta la validación de ambos parámetros.
     assert not serializer.is_valid()
+
+    # 3. VERIFICACIÓN (Assert): el error debe indicar payment_timeout_minutes.
     assert "payment_timeout_minutes" in serializer.errors
 
 
-# service-events/events/services.py: generacion de codigo, QR y entrada digital.
-# Prueba 12: verifica el formato predeterminado del código de emergencia.
+# PRUEBA UNITARIA 12
+# Módulo: service-events/events/services.py
+# Función probada: TicketGenerationService.generate_alphanumeric_code()
+# Objetivo: verificar el formato predeterminado de ocho caracteres alfanuméricos.
 def cuandoSeGeneraCodigoDeEmergencia_debeTenerOchoCaracteresAlfanumericos():
-    # Sin argumento, el servicio debe usar su longitud predeterminada de 8 caracteres.
+    # 1. PREPARACIÓN (Arrange): no se proporciona una longitud personalizada.
+    # 2. ACCIÓN (Act): se genera el código con la longitud predeterminada.
     codigo = TicketGenerationService.generate_alphanumeric_code()
 
-    # Cada carácter debe pertenecer al alfabeto permitido: A-Z o 0-9.
+    # 3. VERIFICACIÓN (Assert): deben existir ocho caracteres pertenecientes a A-Z o 0-9.
     assert len(codigo) == 8
     assert all(caracter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" for caracter in codigo)
 
 
-# Prueba 13: verifica que el código respete la longitud solicitada.
+# PRUEBA UNITARIA 13
+# Módulo: service-events/events/services.py
+# Función probada: TicketGenerationService.generate_alphanumeric_code(length)
+# Objetivo: comprobar que el servicio respete una longitud personalizada.
 def cuandoSeSolicitaLongitudPersonalizada_debeGenerarCodigoConEsaLongitud():
-    # Se solicita una longitud distinta al valor predeterminado.
+    # 1. PREPARACIÓN (Arrange): se solicita expresamente una longitud de 14 caracteres.
+    # 2. ACCIÓN (Act): se genera el código con el parámetro personalizado.
     codigo = TicketGenerationService.generate_alphanumeric_code(length=14)
 
-    # El servicio debe respetar los 14 caracteres y mantener el alfabeto A-Z/0-9.
+    # 3. VERIFICACIÓN (Assert): el código debe medir 14 y usar solo A-Z o 0-9.
     assert len(codigo) == 14
     assert all(caracter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" for caracter in codigo)
 
 
-# Prueba 14: decodifica el QR Base64 y comprueba que sea una imagen PNG.
+# PRUEBA UNITARIA 14
+# Módulo: service-events/events/services.py
+# Función probada: generate_qr_base64()
+# Objetivo: comprobar que el contenido generado sea una imagen PNG válida.
 def cuandoSeGeneraUnQrBase64_debeDecodificarComoImagenPng():
-    # El servicio devuelve texto Base64; se convierte a bytes para inspeccionar la imagen.
+    # 1. PREPARACIÓN (Arrange): se utiliza un identificador simple para el contenido del QR.
+    # 2. ACCIÓN (Act): se genera el texto Base64 y se decodifica en bytes reales.
     imagen = base64.b64decode(generate_qr_base64("ticket-de-prueba"))
 
-    # La firma PNG (8 bytes iniciales) confirma que el contenido es una imagen PNG.
+    # 3. VERIFICACIÓN (Assert): los primeros bytes deben coincidir con la firma PNG.
     assert imagen.startswith(b"\x89PNG\r\n\x1a\n")
 
 
-# Prueba 15: verifica que la entrada digital incluya código, QR y PDF válido.
+# PRUEBA UNITARIA 15
+# Módulo: service-events/events/services.py
+# Función probada: TicketGenerationService.generate_digital_ticket()
+# Objetivo: verificar el código, el QR y el PDF incluidos en una entrada digital.
 def cuandoSeGeneraUnaEntradaDigital_debeIncluirQrCodigoYDocumentoPdf():
-    # SimpleNamespace aporta los atributos que lee el servicio sin crear modelos,
-    # guardar registros ni conectarse a la base de datos.
+    # 1. PREPARACIÓN (Arrange): se crean objetos simples sin guardar datos en la base.
     evento = SimpleNamespace(
         name="Concierto de prueba",
         event_date=date(2026, 12, 1),
@@ -204,6 +261,7 @@ def cuandoSeGeneraUnaEntradaDigital_debeIncluirQrCodigoYDocumentoPdf():
     )
     tipo_entrada = SimpleNamespace(name="General", price="50.00")
 
+    # 2. ACCIÓN (Act): se genera la entrada con compra, evento, tipo de entrada y comprador.
     resultado = TicketGenerationService.generate_digital_ticket(
         purchase_id="compra-123",
         event=evento,
@@ -211,7 +269,7 @@ def cuandoSeGeneraUnaEntradaDigital_debeIncluirQrCodigoYDocumentoPdf():
         buyer_id="usuario-456",
     )
 
-    # El servicio debe entregar exactamente los tres componentes de una entrada digital.
+    # 3. VERIFICACIÓN (Assert): deben entregarse exactamente los tres componentes esperados.
     assert set(resultado) == {
         "emergency_code",
         "qr_image_base64",
